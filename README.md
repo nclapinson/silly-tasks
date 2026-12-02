@@ -38,11 +38,22 @@ Open `index.html` in a browser. No server required — the Supabase client calls
 
 ### Row-level security
 
-RLS should be disabled for this app (no auth):
+The anon key in `index.html` is public by design, so access is locked down with RLS + Supabase Auth. Only signed-in users can read or write; the app shows a sign-in screen (Form ID-1) on first visit per device.
 
 ```sql
-ALTER TABLE tasks DISABLE ROW LEVEL SECURITY;
+ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS allow_read   ON tasks;
+DROP POLICY IF EXISTS allow_update ON tasks;
+DROP POLICY IF EXISTS allow_all    ON tasks;
+CREATE POLICY household_only ON tasks
+  FOR ALL TO authenticated USING (true) WITH CHECK (true);
 ```
+
+Accounts are created by hand in the Supabase dashboard (Authentication → Users → Add user), with new sign-ups disabled (Authentication → Sign In / Providers → turn off "Allow new users to sign up").
+
+### Keep-alive
+
+`.github/workflows/supabase-keepalive.yml` pings the database every 3 days so the free-tier project doesn't auto-pause after a week idle. Run it manually from the Actions tab to test.
 
 ### Weekly duplicate cleanup
 
