@@ -1270,6 +1270,38 @@
       box-shadow: 0 -4px 24px rgba(42,30,12,0.14);
     }
     #complete-sheet.open { transform: translateX(-50%) translateY(0); }
+
+    /* ── Sign-in (Form ID-1) ─────────────────────────────── */
+    #auth-screen {
+      position: fixed; inset: 0; z-index: 1000;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(42, 30, 12, 0.55);
+      padding: 24px;
+    }
+    #auth-screen.visible { display: flex; }
+    .auth-card {
+      width: 100%; max-width: 360px;
+      background: var(--card); border: 1px solid var(--border);
+      box-shadow: 0 12px 40px var(--shadow);
+      padding: 28px 24px 24px; color: var(--text);
+      font-family: 'Lora', Georgia, serif;
+    }
+    .auth-ref { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+    .auth-title { font-family: 'Playfair Display', Georgia, serif; font-size: 24px; margin: 6px 0 4px; }
+    .auth-sub { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
+    .auth-card label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+    .auth-card input {
+      width: 100%; box-sizing: border-box; padding: 10px 12px;
+      font: inherit; font-size: 16px; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border-lt);
+    }
+    .auth-card button {
+      width: 100%; margin-top: 20px; padding: 12px;
+      font-family: 'Playfair Display', Georgia, serif; font-size: 16px;
+      color: #faf5ea; background: var(--accent); border: none; cursor: pointer;
+    }
+    .auth-card button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #auth-error { color: #b01010; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
   </style>
 </head>
 <body>
@@ -1289,6 +1321,21 @@
     <p id="loading-tagline">'Tis but a chore.</p>
     <p id="loading-sub">Loading your duties&hellip;</p>
   </div>
+</div>
+
+<!-- ── Sign-in Screen ────────────────────────────────────── -->
+<div id="auth-screen" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+  <form class="auth-card" id="auth-form">
+    <span class="auth-ref">Form ID-1</span>
+    <h2 class="auth-title" id="auth-title">Proof of Identity</h2>
+    <p class="auth-sub">Authorised personnel only. Present your credentials to the clerk.</p>
+    <label for="auth-email">Email</label>
+    <input id="auth-email" type="email" autocomplete="username" required />
+    <label for="auth-password">Password</label>
+    <input id="auth-password" type="password" autocomplete="current-password" required />
+    <p id="auth-error" role="alert"></p>
+    <button type="submit" id="auth-submit">Enter the Ministry</button>
+  </form>
 </div>
 
 <!-- ── Main App ──────────────────────────────────────────── -->
@@ -1449,6 +1496,40 @@ const LOADING_DURATION = 3600;
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// ── Auth ─────────────────────────────────────────────────
+// Resolves once a user is signed in. Sessions persist in the browser,
+// so each person only signs in once per device.
+async function ensureSignedIn() {
+  const { data: { session } } = await db.auth.getSession();
+  if (session) return session;
+
+  const screen = document.getElementById('auth-screen');
+  const form   = document.getElementById('auth-form');
+  const errEl  = document.getElementById('auth-error');
+  const btn    = document.getElementById('auth-submit');
+  screen.classList.add('visible');
+  document.getElementById('auth-email').focus();
+
+  return new Promise(resolve => {
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      btn.disabled = true;
+      errEl.textContent = '';
+      const { data, error } = await db.auth.signInWithPassword({
+        email:    document.getElementById('auth-email').value.trim(),
+        password: document.getElementById('auth-password').value,
+      });
+      btn.disabled = false;
+      if (error) {
+        errEl.textContent = 'The clerk does not recognise those credentials.';
+        return;
+      }
+      screen.classList.remove('visible');
+      resolve(data.session);
+    });
+  });
+}
+
 let tasks     = [];
 let activeTag = 'All';
 
@@ -1499,7 +1580,7 @@ window.addEventListener('DOMContentLoaded', () => {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 
-  const dataReady = loadTasks();
+  const dataReady = ensureSignedIn().then(loadTasks);
 
   setTimeout(async () => {
     await dataReady;
