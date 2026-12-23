@@ -645,6 +645,36 @@
       font-size: 0.9rem;
     }
 
+    /* ── Outage banner ───────────────────────────────────── */
+    #outage-banner {
+      display: none;
+      align-items: center;
+      gap: 1rem;
+      margin: 0 0 1.25rem;
+      padding: 0.85rem 1rem;
+      background: var(--card);
+      border: 1.5px solid var(--accent);
+      color: var(--text);
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+    body.offline #outage-banner { display: flex; }
+    body.offline #fab { display: none; }
+    #outage-text { flex: 1; }
+    #outage-text strong { font-family: 'Playfair Display', serif; }
+    #outage-retry {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding: 0.5rem 0.9rem;
+      font-family: 'Playfair Display', serif;
+      font-size: 0.85rem;
+      color: #faf5ea;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+    }
+    #outage-retry:disabled { opacity: 0.5; cursor: default; }
+
     /* ── Footer ──────────────────────────────────────────── */
     footer {
       margin-top: 3rem;
@@ -1348,6 +1378,11 @@
       <p class="header-date" id="today-label"></p>
     </header>
 
+    <div id="outage-banner">
+      <span id="outage-text" role="status"><strong>The Ministry is closed.</strong> <span id="outage-detail"></span></span>
+      <button type="button" id="outage-retry">Try again</button>
+    </div>
+
     <div id="stats-bar">
       <div class="stat stat-overdue">
         <span class="stat-number" id="count-overdue">—</span>
@@ -1494,14 +1529,101 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const LOADING_DURATION = 3600;
 // ────────────────────────────────────────────────────────
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const REQUEST_TIMEOUT = 10000;
+const CACHE_KEY       = 'silly-tasks-register';
+
+// Null if the CDN script failed to load; treated the same as an outage.
+const db = window.supabase
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      global: {
+        fetch: async (url, opts = {}) => {
+          const res = await fetch(url, { ...opts, signal: opts.signal || AbortSignal.timeout(REQUEST_TIMEOUT) });
+          // 540 = project paused. The auth client would treat it as a rejected
+          // login and delete the saved session, so report a network failure.
+          if (res.status === 540) throw new TypeError('Supabase project is paused');
+          return res;
+        },
+      },
+    })
+  : null;
+
+// ── Outages ──────────────────────────────────────────────
+// When the database is unreachable (usually: Supabase paused it), the app
+// shows the last register saved on this device, read-only.
+
+let offline = false;
+
+// No HTTP status means the request never got an answer.
+function isOutage(status) {
+  return !status || status >= 500;
+}
+
+// The client retries internally for up to 30s, so cap the total wait too.
+function withTimeout(promise, fallback) {
+  return Promise.race([
+    promise,
+    new Promise(resolve => setTimeout(() => resolve(fallback), REQUEST_TIMEOUT)),
+  ]);
+}
+
+function saveCache() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), tasks }));
+  } catch { /* storage full or blocked: the app still works without a copy */ }
+}
+
+function readCache() {
+  try {
+    const cache = JSON.parse(localStorage.getItem(CACHE_KEY));
+    return cache && Array.isArray(cache.tasks) ? cache : null;
+  } catch { return null; }
+}
+
+function setOffline(value) {
+  offline = value;
+  document.body.classList.toggle('offline', value);
+}
+
+function showOutage() {
+  const cache = readCache();
+  document.getElementById('status-message').style.display = 'none';
+  if (cache) {
+    tasks = cache.tasks;
+    buildTagFilters();
+    render();
+  }
+  document.getElementById('outage-detail').textContent = cache
+    ? `Read-only until it reopens. Last updated ${new Date(cache.savedAt).toLocaleString('en-CA', {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`
+    : 'The database is not answering, and there is no saved copy on this device.';
+  setOffline(true);
+}
+
+// Call after every successful write.
+function writeSucceeded() {
+  saveCache();
+  setOffline(false);
+}
+
+// Call after every failed write.
+function writeFailed(status, error, prefix) {
+  if (isOutage(status)) {
+    showOutage();
+    showToast('The Ministry is not answering. Your change was not confirmed.', 'error');
+  } else {
+    showToast(`${prefix}: ${error.message}`, 'error');
+  }
+}
 
 // ── Auth ─────────────────────────────────────────────────
-// Resolves once a user is signed in. Sessions persist in the browser,
+// Resolves true once a user is signed in, or false if the saved session
+// can't be checked because of an outage. Sessions persist in the browser,
 // so each person only signs in once per device.
 async function ensureSignedIn() {
-  const { data: { session } } = await db.auth.getSession();
-  if (session) return session;
+  const { data, error } = await withTimeout(
+    db.auth.getSession(), { data: {}, error: { status: 0 } });
+  if (data.session) return true;
+  if (error && isOutage(error.status)) return false;
 
   const screen = document.getElementById('auth-screen');
   const form   = document.getElementById('auth-form');
@@ -1511,22 +1633,26 @@ async function ensureSignedIn() {
   document.getElementById('auth-email').focus();
 
   return new Promise(resolve => {
-    form.addEventListener('submit', async e => {
+    form.onsubmit = async e => {
       e.preventDefault();
       btn.disabled = true;
       errEl.textContent = '';
-      const { data, error } = await db.auth.signInWithPassword({
+      const { error } = await db.auth.signInWithPassword({
         email:    document.getElementById('auth-email').value.trim(),
         password: document.getElementById('auth-password').value,
       });
       btn.disabled = false;
       if (error) {
-        errEl.textContent = 'The clerk does not recognise those credentials.';
+        errEl.textContent = isOutage(error.status)
+          ? 'The Ministry is closed: the database is not answering. Your credentials were not checked. Try again later.'
+          : error.status === 400
+            ? 'The clerk does not recognise those credentials.'
+            : `The clerk could not process this: ${error.message}`;
         return;
       }
       screen.classList.remove('visible');
-      resolve(data.session);
-    });
+      resolve(true);
+    };
   });
 }
 
@@ -1580,7 +1706,10 @@ window.addEventListener('DOMContentLoaded', () => {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
 
-  const dataReady = ensureSignedIn().then(loadTasks);
+  const dataReady = openMinistry();
+
+  document.getElementById('outage-retry').addEventListener('click', openMinistry);
+  window.addEventListener('online', () => { if (offline) openMinistry(); });
 
   setTimeout(async () => {
     await dataReady;
@@ -1729,10 +1858,37 @@ function buildTagFilters() {
 
 // ── Data ─────────────────────────────────────────────────
 
+// Sign in and load. Also the "Try again" handler during an outage.
+let opening = false;
+async function openMinistry() {
+  if (opening) return;
+  opening = true;
+  const retry = document.getElementById('outage-retry');
+  retry.disabled = true;
+  retry.textContent = 'Knocking…';
+  try {
+    // Without the client library, only a reload can recover.
+    if (!db && offline) { location.reload(); return; }
+    if (db && await ensureSignedIn()) await loadTasks();
+    else showOutage();
+  } catch (err) {
+    console.error(err);
+    showOutage();
+  } finally {
+    opening = false;
+    retry.disabled = false;
+    retry.textContent = 'Try again';
+  }
+}
+
 async function loadTasks() {
-  const { data, error } = await db.from('tasks').select('*');
+  const { data, error, status } = await withTimeout(
+    db.from('tasks').select('*'), { error: { message: 'Timed out' }, status: 0 });
 
   document.getElementById('status-message').style.display = 'none';
+
+  if (error && isOutage(status)) { showOutage(); return; }
+  setOffline(false);
 
   if (error) {
     document.getElementById('status-message').style.display = 'block';
@@ -1742,6 +1898,7 @@ async function loadTasks() {
   }
 
   tasks = data;
+  saveCache();
   buildTagFilters();
   render();
 }
@@ -1750,7 +1907,7 @@ async function completeTask(task) {
   const newDue = addDays(task.interval_days || 30);
   const now    = new Date().toISOString();
 
-  const { error } = await db
+  const { error, status } = await db
     .from('tasks')
     .update({ due_date: newDue, last_completed_at: now })
     .eq('id', task.id);
@@ -1758,10 +1915,12 @@ async function completeTask(task) {
   if (!error) {
     task.due_date          = newDue;
     task.last_completed_at = now;
+    writeSucceeded();
+    render();
     showToast('Duty filed. Well done, eventually.');
+  } else {
+    writeFailed(status, error, 'The Ministry could not file this duty');
   }
-
-  render();
 }
 
 async function createTask(data) {
@@ -1769,14 +1928,15 @@ async function createTask(data) {
   btn.disabled = true;
   btn.textContent = 'Filing…';
 
-  const { data: rows, error } = await db.from('tasks').insert([data]).select();
+  const { data: rows, error, status } = await db.from('tasks').insert([data]).select();
 
   btn.disabled = false;
   btn.textContent = 'File with the Ministry';
 
-  if (error) { showToast(`The Ministry could not process this form: ${error.message}`, 'error'); return; }
+  if (error) { writeFailed(status, error, 'The Ministry could not process this form'); return; }
 
   tasks.push(rows[0]);
+  writeSucceeded();
   buildTagFilters();
   render();
   closeSheet();
@@ -1788,15 +1948,16 @@ async function updateTask(id, data) {
   btn.disabled = true;
   btn.textContent = 'Amending…';
 
-  const { error } = await db.from('tasks').update(data).eq('id', id);
+  const { error, status } = await db.from('tasks').update(data).eq('id', id);
 
   btn.disabled = false;
   btn.textContent = 'Amend the Record';
 
-  if (error) { showToast(`The Ministry could not process this amendment: ${error.message}`, 'error'); return; }
+  if (error) { writeFailed(status, error, 'The Ministry could not process this amendment'); return; }
 
   const task = tasks.find(t => t.id === id);
   if (task) Object.assign(task, data);
+  writeSucceeded();
   buildTagFilters();
   render();
   closeSheet();
@@ -1808,14 +1969,15 @@ async function deleteTask(task) {
   btn.disabled = true;
   btn.textContent = 'Expunging…';
 
-  const { error } = await db.from('tasks').delete().eq('id', task.id);
+  const { error, status } = await db.from('tasks').delete().eq('id', task.id);
 
   btn.disabled = false;
   btn.textContent = 'Expunge the Duty';
 
-  if (error) { showToast(`The Ministry could not expunge this duty: ${error.message}`, 'error'); return; }
+  if (error) { writeFailed(status, error, 'The Ministry could not expunge this duty'); return; }
 
   tasks = tasks.filter(t => t.id !== task.id);
+  writeSucceeded();
   deleteTarget = null;
   buildTagFilters();
   render();
@@ -1899,25 +2061,29 @@ function formatLong(dateStr) {
 
 async function undoCompletion(task) {
   const today = addDays(0);
-  const { error } = await db.from('tasks')
+  const { error, status } = await db.from('tasks')
     .update({ last_completed_at: null, due_date: today })
     .eq('id', task.id);
   if (!error) {
     task.last_completed_at = null;
     task.due_date = today;
+    writeSucceeded();
     render();
     showToast('Filing rescinded. Duty restored to active.');
   } else {
-    showToast(`Could not rescind: ${error.message}`, 'error');
+    writeFailed(status, error, 'Could not rescind');
   }
 }
 
 async function clearFlag(task) {
-  const { error } = await db.from('tasks').update({ flagged: null }).eq('id', task.id);
+  const { error, status } = await db.from('tasks').update({ flagged: null }).eq('id', task.id);
   if (!error) {
     task.flagged = null;
+    writeSucceeded();
     render();
     showToast('Review flag cleared.');
+  } else {
+    writeFailed(status, error, 'Could not clear the flag');
   }
 }
 
@@ -2174,6 +2340,7 @@ function render() {
     wrapper.appendChild(card);
 
     card.addEventListener('click', () => {
+      if (offline) { showToast('The Ministry is closed. The register is read-only.', 'error'); return; }
       if (taskIsDone) { openResetSheet(task); } else { openCompleteSheet(task); }
     });
 

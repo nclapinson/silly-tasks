@@ -1,6 +1,7 @@
-# Keeps the free-tier Supabase project from auto-pausing (it pauses after ~7 days idle).
-# Runs a tiny read against the tasks table every 3 days. Can also be triggered by hand
-# from the Actions tab ("Run workflow").
+# Keeps the free-tier Supabase project from auto-pausing. Supabase looks for a few
+# database requests per day over the past week, so this sends 5 queries every 6 hours.
+# (One query every 3 days was not enough.) Can also be triggered by hand from the
+# Actions tab ("Run workflow").
 #
 # The URL and anon key are the same public values already shipped in index.html.
 # If you later rotate the key, update it here too (or move both to repo secrets).
@@ -9,7 +10,7 @@ name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: "17 13 */3 * *"   # every 3 days, ~8am Toronto
+    - cron: "17 */6 * * *"   # every 6 hours
   workflow_dispatch:
 
 jobs:
@@ -22,11 +23,17 @@ jobs:
     steps:
       - name: Query tasks table
         run: |
-          status=$(curl -s -o /tmp/body.txt -w "%{http_code}" \
-            "$SUPABASE_URL/rest/v1/tasks?select=id&limit=1" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
-          echo "HTTP $status"
-          cat /tmp/body.txt; echo
-          # Fail loudly (GitHub emails you) if the project is already paused or erroring
-          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then exit 1; fi
+          for order in id title tag due_date created_at; do
+            status=$(curl -sS --max-time 30 --retry 3 -o /tmp/body.txt -w "%{http_code}" \
+              "$SUPABASE_URL/rest/v1/tasks?select=id&order=$order&limit=1" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY") || true
+            echo "order=$order HTTP $status"
+            # Fail loudly (GitHub emails you) if the project is paused or erroring
+            if [ "$status" != 200 ]; then
+              cat /tmp/body.txt 2>/dev/null || true
+              echo "::error::Supabase did not answer (HTTP $status). It is probably paused: resume it at https://supabase.com/dashboard"
+              exit 1
+            fi
+            sleep 2
+          done

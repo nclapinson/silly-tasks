@@ -53,7 +53,14 @@ Accounts are created by hand in the Supabase dashboard (Authentication → Users
 
 ### Keep-alive
 
-`.github/workflows/supabase-keepalive.yml` pings the database every 3 days so the free-tier project doesn't auto-pause after a week idle. Run it manually from the Actions tab to test.
+`.github/workflows/supabase-keepalive.yml` queries the database every 6 hours. Supabase pauses free-tier projects with low activity over 7 days, and says a few requests *per day* is typically enough to avoid it (one every 3 days was not). This makes a pause unlikely, not impossible; only a paid plan rules it out.
+
+- Run it by hand from the Actions tab to test. A failed run usually means the project is paused.
+- GitHub disables scheduled workflows in public repos after 60 days without repo activity. If that happens, re-enable it from the Actions tab.
+
+### If the database is paused
+
+Open the project in the [Supabase dashboard](https://supabase.com/dashboard) and click **Resume project** (possible for up to a year after the pause). Meanwhile, the app shows the last register saved on that device, read-only, with a "Ministry is closed" banner and a **Try again** button.
 
 ### Weekly duplicate cleanup
 
