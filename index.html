@@ -75,21 +75,7 @@
 
       header { border-bottom-color: rgba(200, 165, 100, 0.35); }
 
-      .tag-btn {
-        color: rgba(240, 220, 175, 0.78);
-        border-color: rgba(200, 165, 100, 0.4);
-        background: rgba(0, 0, 0, 0.08);
-      }
-      .tag-btn:hover {
-        color: #f5e8cc;
-        border-color: rgba(240, 200, 130, 0.65);
-        background: rgba(0, 0, 0, 0.15);
-      }
-      .tag-btn.active {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #faf5ea;
-      }
+      #tag-filters .filter-label { color: #f5e8cc; }
 
       .divider-text { color: rgba(240, 215, 160, 0.55); }
       .divider-line  { background: rgba(200, 165, 100, 0.3); }
@@ -291,37 +277,37 @@
     /* ── Tag filters ─────────────────────────────────────── */
     #tag-filters {
       display: flex;
-      gap: 0.45rem;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.8rem;
       margin-bottom: 1.5rem;
     }
 
-    .tag-btn {
-      font-family: 'Playfair Display', serif;
-      font-style: italic;
-      font-size: 0.78rem;
-      padding: 0.28rem 0.85rem;
-      border: 1.5px solid var(--border);
-      border-radius: 2px;
-      background: transparent;
+    .filter-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
       color: var(--muted);
-      cursor: pointer;
-      letter-spacing: 0.02em;
-      transition: all 0.15s;
-      user-select: none;
     }
 
-    .tag-btn:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-      background: rgba(122,48,24,0.05);
+    /* 1rem text: iPhones zoom the page in on anything smaller */
+    #tag-filters .filter-select {
+      flex: 1;
+      max-width: 22rem;
+      min-width: 0;
+      min-height: 44px;
+      font-size: 1rem;
+      font-style: italic;
+      background-color: var(--card);
+      text-overflow: ellipsis;
     }
 
-    .tag-btn.active {
-      background: var(--accent);
+    #tag-filters .filter-select.filtering {
+      background-color: var(--accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23faf5ea'/%3E%3C/svg%3E");
       border-color: var(--accent);
       color: #faf5ea;
     }
+    .filter-select option { background: var(--card); color: var(--text); }
 
     /* ── Task list ───────────────────────────────────────── */
     #task-list {
@@ -1510,7 +1496,10 @@
       </div>
     </div>
 
-    <div id="tag-filters"></div>
+    <div id="tag-filters">
+      <label class="filter-label" for="tag-filter">Department</label>
+      <select id="tag-filter" class="field-input field-select filter-select"></select>
+    </div>
 
     <div id="status-message">Summoning your duties&hellip;</div>
     <div id="task-list"></div>
@@ -1841,6 +1830,11 @@ window.addEventListener('DOMContentLoaded', () => {
   // Sheet form submit
   document.getElementById('task-form').addEventListener('submit', handleSheetSubmit);
   document.getElementById('field-tag').addEventListener('change', toggleNewTag);
+  document.getElementById('tag-filter').addEventListener('change', e => {
+    activeTag = e.target.value;
+    buildTagFilters();
+    render();
+  });
   document.getElementById('sheet-cancel').addEventListener('click', closeSheet);
   document.getElementById('sheet-backdrop').addEventListener('click', () => {
     closeSheet();
@@ -1981,21 +1975,16 @@ function chosenTag() {
 }
 
 function buildTagFilters() {
-  const tags = ['All', ...departments()];
-  const container = document.getElementById('tag-filters');
-  container.innerHTML = '';
+  const tags = departments();
+  // The filtered department may have just lost its last duty
+  if (!tags.includes(activeTag)) activeTag = 'All';
 
-  tags.forEach(tag => {
-    const btn = document.createElement('button');
-    btn.className = 'tag-btn' + (tag === activeTag ? ' active' : '');
-    btn.textContent = tag;
-    btn.addEventListener('click', () => {
-      activeTag = tag;
-      buildTagFilters();
-      render();
-    });
-    container.appendChild(btn);
-  });
+  const select = document.getElementById('tag-filter');
+  select.replaceChildren(
+    new Option('All departments', 'All'),
+    ...tags.map(tag => new Option(tag, tag)));
+  select.value = activeTag;
+  select.classList.toggle('filtering', activeTag !== 'All');
 }
 
 // ── Data ─────────────────────────────────────────────────
