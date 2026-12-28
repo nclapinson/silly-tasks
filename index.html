@@ -626,16 +626,17 @@
     /* ── The Foot ────────────────────────────────────────
        Drops on a duty when it is filed. See stomp(). */
     #foot {
-      position: fixed;
+      position: absolute;
       top: 0;
       left: 0;
       width: 240px;
+      transform-origin: 50% 100%;
       z-index: 150;
       pointer-events: none;
       visibility: hidden;
     }
 
-    .card-wrapper.squashed { z-index: 3; }
+    .card-wrapper.stomped { z-index: 3; transform-origin: 50% 100%; }
 
     /* ── Divider ─────────────────────────────────────────── */
     .section-divider {
@@ -2021,41 +2022,154 @@ const FILED_REMARKS = [
 ];
 let filedCount = Math.floor(Math.random() * FILED_REMARKS.length);
 
-// A giant foot flattens the duty's card. Resolves while the card is flat, so
-// the list can re-render as the foot lifts away.
-async function stomp(task) {
+// Runs fn(0..1) once per frame for the given time.
+function tween(ms, fn) {
+  return new Promise(resolve => {
+    const start = performance.now();
+    (function frame(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / ms));
+      fn(t);
+      if (t < 1) requestAnimationFrame(frame); else resolve();
+    })(start);
+  });
+}
+
+const lerp       = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
+function canStomp(task) {
   const foot = document.getElementById('foot');
-  const wrapper = document.querySelector(`.card-wrapper[data-id="${CSS.escape(String(task.id))}"]`);
-  if (!wrapper || !foot.naturalWidth || !foot.animate ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const row  = document.querySelector(`.card-wrapper[data-id="${CSS.escape(String(task.id))}"]`);
+  return row && foot.naturalWidth && !document.hidden &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
-  const card = wrapper.querySelector('.task-card');
-  const box  = wrapper.getBoundingClientRect();
-  if (box.bottom < 0 || box.top > innerHeight) return;
+// The foot lands on a filed duty, shoves it down the list to its new place,
+// and lifts off so it springs back up crossed off. Call after the task has
+// been updated: this renders the new list itself, so whatever interrupts the
+// animation, the list on screen is already correct.
+async function stomp(task, onRelease) {
+  const list = document.getElementById('task-list');
+  const foot = document.getElementById('foot');
+  const rows = () => [...list.children].filter(el => el.dataset.id);
+  const find = () => rows().find(el => el.dataset.id === String(task.id));
+  const topOf = el => el.getBoundingClientRect().top + scrollY;
 
-  const x      = box.left + (box.width - foot.offsetWidth) / 2;
-  const down   = `translate(${x}px, ${box.bottom - foot.offsetHeight}px)`;
-  const up     = `translate(${x}px, ${-foot.offsetHeight - 40}px)`;
-  const settle = anim => anim.finished.catch(() => {});
+  // Everything below is in page coordinates, so scrolling carries it along.
+  // The leg is always long enough to reach off the top of the screen.
+  const footWidth = Math.max(240, innerHeight / 4.2);
+  foot.style.width = `${footWidth}px`;
+  const footHeight = foot.offsetHeight - 3;     // sole sinks in slightly
 
+  let row = find();
+  const box   = row.getBoundingClientRect();
+  const footX = box.left + (box.width - footWidth) / 2;
+  const from  = box.bottom + scrollY;
+  const height = box.height;
+
+  const SQUASHED = 0.24;
+  const placeFoot = (bottom, squash = 0) => {
+    foot.style.transform =
+      `translate(${footX}px, ${bottom - footHeight}px) scale(${1 + squash * 0.5}, ${1 - squash * 0.12})`;
+  };
+  const placeRow = (offset, sy) => {
+    row.style.transform = `translateY(${offset}px) scale(${1 + (1 - sy) * 0.06}, ${sy})`;
+  };
+
+  list.style.pointerEvents = 'none';
+  row.classList.add('stomped');
   foot.style.visibility = 'visible';
-  await settle(foot.animate({ transform: [up, down] },
-    { duration: 240, easing: 'cubic-bezier(0.6, 0, 1, 0.7)', fill: 'forwards' }));
 
-  // Splat
-  wrapper.classList.add('squashed');
-  card.style.animation = 'none';
-  card.style.transformOrigin = 'bottom';
-  card.animate({ transform: ['scale(1, 1)', 'scale(1.05, 0.08)', 'scale(1.03, 0.14)'] },
-    { duration: 170, easing: 'ease-out', fill: 'forwards' });
-  document.querySelector('.page-inner').animate(
-    { transform: ['none', 'translateY(7px)', 'translateY(-4px)', 'translateY(2px)', 'none'] },
-    { duration: 260 });
-  await new Promise(resolve => setTimeout(resolve, 620));
+  try {
+    // 1. Drop, then squish the duty underfoot
+    const sky = scrollY - 30;
+    await tween(260, t => placeFoot(lerp(sky, from - height, t * t)));
+    await tween(130, t => {
+      const e = 1 - (1 - t) * (1 - t);
+      const sy = lerp(1, SQUASHED, e);
+      placeRow(0, sy);
+      placeFoot(from - height * sy, Math.sin(t * Math.PI) * 0.6);
+    });
 
-  settle(foot.animate({ transform: [down, up] },
-    { duration: 420, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' }))
-    .then(() => { foot.style.visibility = 'hidden'; });
+    // 2. Re-render in the final order, then play it from the old positions
+    const heat   = row.querySelector('.task-card').className.replace('card-entering', '');
+    const before = new Map(rows().map(el => [el.dataset.id, topOf(el)]));
+    const start  = scrollY;
+    render();
+    scrollTo({ top: start, behavior: 'instant' });
+    list.querySelectorAll('.card-entering').forEach(el => el.classList.remove('card-entering'));
+
+    row = find();
+    row.classList.add('stomped');
+    const card = row.querySelector('.task-card');
+    const filedClass = card.className;
+    card.className = heat;                       // not crossed off until it pops up
+
+    const to     = row.getBoundingClientRect().bottom + scrollY;
+    const others = rows().filter(el => el !== row).map(el => {
+      const top = topOf(el);
+      return { el, bottom: top + el.offsetHeight, shift: (before.get(el.dataset.id) ?? top) - top };
+    });
+    const divider = list.querySelector('.section-divider');
+
+    // Follow the duty if its new place is off screen (150px clears the toast)
+    const lowest = document.documentElement.scrollHeight - innerHeight;
+    const end    = Math.max(start, Math.min(lowest, to - innerHeight + 150));
+
+    // 3. Shove it down; each duty hops up as the foot goes past
+    const distance = Math.abs(to - from);
+    await tween(Math.min(950, 380 + distance * 0.7), t => {
+      const e = lerp(smoothstep(t), t * t, 0.45);  // still moving when it hits bottom
+      const bottom = lerp(from, to, e);
+      const sy = SQUASHED + Math.sin(t * Math.PI) * 0.05;
+      placeRow(bottom - to, sy);
+      placeFoot(bottom - height * sy);
+      for (const o of others) {
+        const passed = smoothstep((bottom - o.bottom) / (height * 0.95));
+        o.el.style.transform = o.shift && t < 1 ? `translateY(${o.shift * (1 - passed)}px)` : '';
+      }
+      if (divider) divider.style.opacity = smoothstep((e - 0.8) * 5);
+      if (end !== start) scrollTo({ top: lerp(start, end, e), behavior: 'instant' });
+    });
+
+    // 4. One last press for good measure
+    await tween(150, t => {
+      const sy = SQUASHED - Math.sin(t * Math.PI) * 0.12;
+      placeRow(0, sy);
+      placeFoot(to - height * sy, Math.sin(t * Math.PI) * 0.5);
+    });
+
+    // 5. Lift off, and boing
+    card.className = filedClass;
+    list.style.pointerEvents = '';
+    onRelease();
+    const resting = to - height * SQUASHED;
+    const lift = tween(420, t => placeFoot(lerp(resting, scrollY - 30, t * t * (2 - t))))
+      .then(() => { foot.style.visibility = 'hidden'; });
+    await tween(780, t => {
+      const spring = 1 - Math.exp(-5.2 * t) * Math.cos(t * 15) * (1 - t);
+      placeRow(-Math.sin(Math.min(1, t * 2.2) * Math.PI) * 12, lerp(SQUASHED, 1, spring));
+    });
+    row.style.transform = '';
+    row.classList.remove('stomped');
+    await lift;
+
+    // 6. Glide back to where you were, unless you've started scrolling
+    if (end !== start) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      const events = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
+      events.forEach(name => addEventListener(name, stop, { passive: true }));
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await tween(550, t => {
+        if (!moved) scrollTo({ top: lerp(end, start, smoothstep(t)), behavior: 'instant' });
+      });
+      events.forEach(name => removeEventListener(name, stop));
+    }
+  } finally {
+    foot.style.visibility = 'hidden';
+    list.style.pointerEvents = '';
+  }
 }
 
 async function completeTask(task) {
@@ -2072,9 +2186,13 @@ async function completeTask(task) {
     task.due_date          = newDue;
     task.last_completed_at = now;
     writeSucceeded();
-    if (!wasDone) await stomp(task);
-    render();
-    showToast(FILED_REMARKS[filedCount++ % FILED_REMARKS.length]);
+    const remark = () => showToast(FILED_REMARKS[filedCount++ % FILED_REMARKS.length]);
+    if (!wasDone && canStomp(task)) {
+      await stomp(task, remark);
+    } else {
+      render();
+      remark();
+    }
   } else {
     writeFailed(status, error, 'The Ministry could not file this duty');
   }
