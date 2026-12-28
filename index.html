@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#dcac3e" media="(max-width: 599px)" />
   <title>The Ministry of Silly Tasks</title>
   <link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -1339,162 +1338,91 @@
     .auth-card button:disabled { opacity: 0.5; cursor: not-allowed; }
     #auth-error { color: #b01010; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
 
-    /* ── Mobile: the page is the poster ──────────────────────
-       poster.png supplies the top and bottom; the frame between them is drawn
-       in CSS so it stretches to any list length. Everything is measured in cqw
-       (1% of #app's width). The visible slice of the 1024px-wide poster is
-       x 33-990, so 1 poster px = 100/957 = 0.1045cqw. */
-    .footer-presents { display: none; }
-
+    /* ── Mobile: sock cameo ──────────────────────────────────
+       The poster's hand dangles its sock into the header; its crowd and blue
+       ribbon close the page. sock.webp is a cutout from poster.png; the rest is
+       cropped from poster.png directly. Sizes are in cqw (1% of #app's width).
+       The crowd shows poster x 74-946, so 1 poster px = 100/872 = 0.1147cqw. */
     @media (max-width: 599px) {
-      html { background: #dcac3e; }
-
-      #app {
-        container-type: inline-size;
-        min-height: 100vh;
-        min-height: 100svh;
-        padding-bottom: 7.5rem;
-        background: #dcac3e;
-      }
+      #app { container-type: inline-size; }
 
       .page-inner {
         position: relative;
         display: flex;
         flex-direction: column;
-        min-height: calc(100vh - 7.5rem);
-        min-height: calc(100svh - 7.5rem);
-        padding: 0 calc(4.3cqw + 7px);
-        background:
-          /* gold margin, red rule, cream rule, ink line */
-          linear-gradient(to right,
-            #dcac3e 1.46%, #e53003 1.46% 2.9%, #fbf1dd 2.9% 4.1%, #6b5230 4.1% 4.3%,
-            transparent 4.3% 95.4%,
-            #6b5230 95.4% 95.6%, #fbf1dd 95.6% 96.7%, #e53003 96.7% 98%, #dcac3e 98%),
-          /* sunburst continuing down from the masthead */
-          repeating-conic-gradient(from 0deg at 50% 42cqw,
-            rgba(226, 160, 42, 0.34) 0deg 5deg, rgba(226, 160, 42, 0) 7deg 10deg, rgba(226, 160, 42, 0.34) 12deg),
-          linear-gradient(#f3dfae, #f3dfae);
-        /* stop short of the artwork's own bottom rule */
-        background-size: 100% calc(100% - 5cqw);
-        background-repeat: no-repeat;
+        min-height: 100vh;
+        min-height: 100svh;
+        padding: 2.2rem 1.25rem 0;
+        overflow-x: clip;
       }
 
-      /* Masthead: poster y 22-735. The artwork carries the title. */
       header {
-        position: relative;
-        height: 74.5cqw;
-        margin: 0 calc(-4.3cqw - 7px) -3.5cqw;
-        padding: 0;
-        border: none;
         flex-shrink: 0;
-      }
-
-      header::before,
-      .page-inner::after {
-        content: '';
-        background: url('poster.png') no-repeat;
-        background-size: 107cqw auto;
-        pointer-events: none;
+        white-space: nowrap;
+        border-bottom: 3px double #b8432a;
       }
 
       header::before {
+        content: '';
         position: absolute;
-        inset: 0;
-        background-position: -3.45cqw -2.3cqw;
-        -webkit-mask-image: linear-gradient(#000 88%, transparent);
-        mask-image: linear-gradient(#000 88%, transparent);
+        top: 0;
+        right: 0;
+        width: min(46cqw, 11.2rem);
+        aspect-ratio: 624 / 452;
+        background: url('sock.webp') no-repeat right top / 100% auto;
+        pointer-events: none;
       }
 
-      /* Still read out by screen readers */
-      .ministry-label,
-      h1 {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
+      /* Sized so the longest date clears the sock */
+      .header-date { font-size: min(0.87rem, 3.7cqw); }
 
-      /* Date on the poster's blue ribbon */
-      .header-date {
-        position: absolute;
-        top: 9cqw;
-        left: 0;
-        margin: 0;
-        padding: 0.3rem 1.3rem 0.35rem 1.1rem;
-        background: #1d62a8;
-        border: solid #17365a;
-        border-width: 1.5px 0;
-        clip-path: polygon(0 0, 100% 0, calc(100% - 0.6rem) 50%, 100% 100%, 0 100%);
-        color: #fdf4e0;
-        font-size: clamp(0.72rem, 3.5cqw, 0.95rem);
-        font-weight: 600;
-        transform: rotate(-4deg);
-      }
-
-      #stats-bar,
-      #outage-banner { position: relative; z-index: 1; }
-
-      #stats-bar {
-        border: 2px solid var(--text);
-        box-shadow: 3px 3px 0 rgba(42, 30, 12, 0.55);
-        margin-bottom: 1.1rem;
-      }
-      .stat { padding: 0.7rem 0.2rem 0.6rem; }
+      #stats-bar { position: relative; }
+      .stat { padding: 0.8rem 0.2rem 0.7rem; }
       .stat-label {
         font-size: clamp(0.53rem, 2.4cqw, 0.62rem);
         letter-spacing: 0.06em;
         white-space: nowrap;
       }
-      #outage-banner { margin-bottom: 0.9rem; }
 
-      #tag-filters { margin-bottom: 1.1rem; }
+      #task-list { margin-bottom: 0.6rem; }
 
-      .tag-btn {
-        background: var(--card);
-        border-color: #8a6a34;
-        color: var(--text);
-      }
-
-      .divider-line { background: #8a6a34; }
-      .divider-text { color: var(--text); font-size: 0.76rem; }
-      #status-message { color: var(--text); }
-
-      /* The crowd: poster y 880-1408, always at the foot of the frame */
+      /* The crowd: poster y 935-1360, always at the foot of the page */
       .page-inner::after {
+        content: '';
+        order: 1;
         flex-shrink: 0;
-        height: 55.2cqw;
-        margin: auto calc(-4.3cqw - 7px) 0;
-        background-position: -3.45cqw -91.95cqw;
-        -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 97%, transparent);
-        mask-image: linear-gradient(transparent, #000 22%, #000 97%, transparent);
+        height: 48.7cqw;
+        margin: auto -1.25rem 0;
+        background: url('poster.png') no-repeat -8.49cqw -107.2cqw / 117.43cqw auto;
+        -webkit-mask-image: linear-gradient(transparent, #000 38%);
+        mask-image: linear-gradient(transparent, #000 38%);
+        pointer-events: none;
       }
 
-      #task-list { padding-bottom: 0.5rem; }
-
-      /* Poster credits, printed on the gold below the frame.
-         Right padding keeps them clear of the + button. */
+      /* Right padding keeps the text clear of the + button */
       footer {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        margin: 0;
-        padding: 0.5rem 6rem 0 1.25rem;
+        order: 2;
+        position: relative;
+        margin: 0 -1.25rem;
+        padding: calc(7.2cqw + 0.5rem) 6.5rem 2.2rem 1.25rem;
         border: none;
         text-align: left;
       }
-      .footer-presents { display: block; }
-      .footer-presents,
-      .footer-text {
-        font-family: 'Lora', serif;
-        font-style: normal;
-        font-size: 0.8rem;
-        line-height: 1.4;
-        color: var(--text);
+      .footer-text { color: var(--muted); }
+
+      /* 'Tis but a chore: the poster's own ribbon, slid 36px down its slope so
+         the lettering clears the screen edge. It covers the original. */
+      footer::before {
+        content: '';
+        position: absolute;
+        left: 53.7cqw;
+        top: -20cqw;
+        width: 46.3cqw;
+        height: 27.6cqw;
+        background: url('poster.png') no-repeat -66.28cqw -133.6cqw / 117.43cqw auto;
+        clip-path: polygon(0.5% 95.2%, 99.3% 2.5%, 99.3% 38.7%, 36.7% 97.9%);
+        pointer-events: none;
       }
-      .footer-presents b { text-transform: uppercase; }
     }
   </style>
 </head>
@@ -1572,7 +1500,6 @@
     <div id="task-list"></div>
 
     <footer>
-      <p class="footer-presents">The Ministry of Silly Tasks presents: <b>Your household.</b></p>
       <p class="footer-text">Produced under protest &middot; Directed by whoever remembered it needed doing.</p>
     </footer>
 
