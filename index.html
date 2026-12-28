@@ -899,6 +899,7 @@
       background-position: right 0.72rem center;
       background-color: var(--bg);
       padding-right: 2.1rem;
+      line-height: 1.5;
       cursor: pointer;
     }
 
@@ -1550,9 +1551,7 @@
     <div class="field-row">
       <div class="field-group">
         <label class="field-label" for="field-tag">Department</label>
-        <input type="text" id="field-tag" class="field-input"
-               list="tag-suggestions" placeholder="e.g. Kitchen" maxlength="40">
-        <datalist id="tag-suggestions"></datalist>
+        <select id="field-tag" class="field-input field-select"></select>
       </div>
       <div class="field-group">
         <label class="field-label" for="field-interval">Recurrence</label>
@@ -1564,6 +1563,11 @@
           <option value="365">Annual</option>
         </select>
       </div>
+    </div>
+    <div class="field-group" id="new-tag-group" hidden>
+      <label class="field-label" for="field-tag-new">Name of the New Department</label>
+      <input type="text" id="field-tag-new" class="field-input"
+             placeholder="e.g. Kitchen" maxlength="40">
     </div>
     <div class="field-group">
       <label class="field-label" for="field-due">Date of Next Reckoning</label>
@@ -1836,6 +1840,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Sheet form submit
   document.getElementById('task-form').addEventListener('submit', handleSheetSubmit);
+  document.getElementById('field-tag').addEventListener('change', toggleNewTag);
   document.getElementById('sheet-cancel').addEventListener('click', closeSheet);
   document.getElementById('sheet-backdrop').addEventListener('click', () => {
     closeSheet();
@@ -1939,8 +1944,44 @@ function cadenceLabel(n) {
 
 // ── Tag filter UI ─────────────────────────────────────────
 
+function departments() {
+  return [...new Set(tasks.map(t => t.tag).filter(Boolean).sort())];
+}
+
+// ── Department dropdown ──────────────────────────────────
+// Departments exist only as tags on duties, so a new one is created by filing
+// a duty under it, and one with no duties left drops off the list.
+
+const NEW_TAG = '__new__';
+
+function fillTagSelect(selected) {
+  const select = document.getElementById('field-tag');
+  select.replaceChildren(
+    new Option('None', ''),
+    ...departments().map(tag => new Option(tag, tag)),
+    new Option('+ Add new…', NEW_TAG));
+  select.value = selected || '';
+  document.getElementById('field-tag-new').value = '';
+  toggleNewTag();
+}
+
+function toggleNewTag() {
+  const isNew = document.getElementById('field-tag').value === NEW_TAG;
+  document.getElementById('new-tag-group').hidden = !isNew;
+  if (isNew) document.getElementById('field-tag-new').focus();
+}
+
+// The chosen department, or null for none. A new name that matches an existing
+// department apart from capitals joins that one instead of duplicating it.
+function chosenTag() {
+  const value = document.getElementById('field-tag').value;
+  if (value !== NEW_TAG) return value || null;
+  const name = document.getElementById('field-tag-new').value.trim();
+  return departments().find(tag => tag.toLowerCase() === name.toLowerCase()) || name;
+}
+
 function buildTagFilters() {
-  const tags = ['All', ...new Set(tasks.map(t => t.tag).filter(Boolean).sort())];
+  const tags = ['All', ...departments()];
   const container = document.getElementById('tag-filters');
   container.innerHTML = '';
 
@@ -1954,15 +1995,6 @@ function buildTagFilters() {
       render();
     });
     container.appendChild(btn);
-  });
-
-  // Keep datalist current for sheet
-  const dl = document.getElementById('tag-suggestions');
-  dl.innerHTML = '';
-  tags.filter(t => t !== 'All').forEach(t => {
-    const opt = document.createElement('option');
-    opt.value = t;
-    dl.appendChild(opt);
   });
 }
 
@@ -2277,7 +2309,7 @@ function openSheet(mode, task) {
     refEl.textContent      = 'Form AM-3';
     submitBtn.textContent  = 'Amend the Record';
     document.getElementById('field-title').value    = task.title;
-    document.getElementById('field-tag').value      = task.tag || '';
+    fillTagSelect(task.tag);
     document.getElementById('field-interval').value = task.interval_days || 30;
     document.getElementById('field-due').value      = task.due_date;
   } else {
@@ -2286,7 +2318,7 @@ function openSheet(mode, task) {
     refEl.textContent      = 'Form ST-7';
     submitBtn.textContent  = 'File with the Ministry';
     document.getElementById('field-title').value    = '';
-    document.getElementById('field-tag').value      = '';
+    fillTagSelect();
     document.getElementById('field-interval').value = 30;
     document.getElementById('field-due').value      = addDays(0);
   }
@@ -2398,12 +2430,19 @@ async function handleSheetSubmit(e) {
   e.preventDefault();
 
   const title    = document.getElementById('field-title').value.trim();
-  const tag      = document.getElementById('field-tag').value.trim() || null;
+  const tag      = chosenTag();
   const interval = parseInt(document.getElementById('field-interval').value, 10);
   const due      = document.getElementById('field-due').value;
 
   if (!title) {
     document.getElementById('field-title').focus();
+    return;
+  }
+
+  // "All" is the filter that shows everything
+  if (tag === '' || (tag && tag.toLowerCase() === 'all')) {
+    document.getElementById('field-tag-new').focus();
+    showToast(tag === '' ? 'The new department needs a name.' : 'The name "All" is taken by the Ministry itself.', 'error');
     return;
   }
 
