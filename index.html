@@ -623,6 +623,20 @@
     .heat-4 .stinky-stamp { opacity: 0.45; }
     .heat-5 .stinky-stamp { opacity: 0.70; }
 
+    /* ── The Foot ────────────────────────────────────────
+       Drops on a duty when it is filed. See stomp(). */
+    #foot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 240px;
+      z-index: 150;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .card-wrapper.squashed { z-index: 3; }
+
     /* ── Divider ─────────────────────────────────────────── */
     .section-divider {
       display: flex;
@@ -1511,6 +1525,9 @@
   <span id="fab-plus">+</span>
 </button>
 
+<!-- ── The Foot ──────────────────────────────────────────── -->
+<img id="foot" src="foot.svg" alt="">
+
 <!-- ── Sheet Backdrop ────────────────────────────────────── -->
 <div id="sheet-backdrop"></div>
 
@@ -1995,9 +2012,56 @@ async function loadTasks() {
   render();
 }
 
+const FILED_REMARKS = [
+  'And now for something completely different.',
+  'This duty is no more. It has ceased to be.',
+  "'Tis but a chore.",
+  'Nobody expects a finished chore.',
+  'Duty filed. Well done, eventually.',
+];
+let filedCount = Math.floor(Math.random() * FILED_REMARKS.length);
+
+// A giant foot flattens the duty's card. Resolves while the card is flat, so
+// the list can re-render as the foot lifts away.
+async function stomp(task) {
+  const foot = document.getElementById('foot');
+  const wrapper = document.querySelector(`.card-wrapper[data-id="${CSS.escape(String(task.id))}"]`);
+  if (!wrapper || !foot.naturalWidth || !foot.animate ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const card = wrapper.querySelector('.task-card');
+  const box  = wrapper.getBoundingClientRect();
+  if (box.bottom < 0 || box.top > innerHeight) return;
+
+  const x      = box.left + (box.width - foot.offsetWidth) / 2;
+  const down   = `translate(${x}px, ${box.bottom - foot.offsetHeight}px)`;
+  const up     = `translate(${x}px, ${-foot.offsetHeight - 40}px)`;
+  const settle = anim => anim.finished.catch(() => {});
+
+  foot.style.visibility = 'visible';
+  await settle(foot.animate({ transform: [up, down] },
+    { duration: 240, easing: 'cubic-bezier(0.6, 0, 1, 0.7)', fill: 'forwards' }));
+
+  // Splat
+  wrapper.classList.add('squashed');
+  card.style.animation = 'none';
+  card.style.transformOrigin = 'bottom';
+  card.animate({ transform: ['scale(1, 1)', 'scale(1.05, 0.08)', 'scale(1.03, 0.14)'] },
+    { duration: 170, easing: 'ease-out', fill: 'forwards' });
+  document.querySelector('.page-inner').animate(
+    { transform: ['none', 'translateY(7px)', 'translateY(-4px)', 'translateY(2px)', 'none'] },
+    { duration: 260 });
+  await new Promise(resolve => setTimeout(resolve, 620));
+
+  settle(foot.animate({ transform: [down, up] },
+    { duration: 420, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' }))
+    .then(() => { foot.style.visibility = 'hidden'; });
+}
+
 async function completeTask(task) {
   const newDue = addDays(task.interval_days || 30);
   const now    = new Date().toISOString();
+  const wasDone = isDone(task);
 
   const { error, status } = await db
     .from('tasks')
@@ -2008,8 +2072,9 @@ async function completeTask(task) {
     task.due_date          = newDue;
     task.last_completed_at = now;
     writeSucceeded();
+    if (!wasDone) await stomp(task);
     render();
-    showToast('Duty filed. Well done, eventually.');
+    showToast(FILED_REMARKS[filedCount++ % FILED_REMARKS.length]);
   } else {
     writeFailed(status, error, 'The Ministry could not file this duty');
   }
@@ -2032,7 +2097,7 @@ async function createTask(data) {
   buildTagFilters();
   render();
   closeSheet();
-  showToast('Duty lodged. The Ministry has taken note.');
+  showToast('Nobody expected another duty. Lodged regardless.');
 }
 
 async function updateTask(id, data) {
@@ -2074,7 +2139,7 @@ async function deleteTask(task) {
   buildTagFilters();
   render();
   closeDeleteSheet();
-  showToast('Duty expunged. It never happened.');
+  showToast('This is an ex-duty. It never happened.');
 }
 
 // ── Sheet ─────────────────────────────────────────────────
@@ -2161,7 +2226,7 @@ async function undoCompletion(task) {
     task.due_date = today;
     writeSucceeded();
     render();
-    showToast('Filing rescinded. Duty restored to active.');
+    showToast('It got better. Duty restored to active.');
   } else {
     writeFailed(status, error, 'Could not rescind');
   }
@@ -2407,6 +2472,7 @@ function render() {
     // Wrapper holds action buttons + card
     const wrapper = document.createElement('div');
     wrapper.className = 'card-wrapper';
+    wrapper.dataset.id = task.id;
 
     const card = document.createElement('div');
     card.className = 'task-card card-entering ' + (taskIsDone ? 'just-done' : heatClass(days));
@@ -2460,7 +2526,7 @@ function render() {
       el.innerHTML = `
         <p class="empty-state-ref">Ref: NIL — Register vacant</p>
         <p class="empty-state-heading">No duties have been registered with this office.</p>
-        <p class="empty-state-body">The register is empty. Nothing has been filed, lodged, or otherwise brought to the Ministry's attention.</p>
+        <p class="empty-state-body">The register is not pining. It is not resting. It is empty.</p>
       `;
       list.appendChild(el);
     }
@@ -2474,7 +2540,7 @@ function render() {
     divider.className = 'section-divider';
     divider.innerHTML = `
       <div class="divider-line"></div>
-      <span class="divider-text">filed with the Ministry</span>
+      <span class="divider-text">duties that have ceased to be</span>
       <div class="divider-line"></div>
     `;
     list.appendChild(divider);
