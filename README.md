@@ -30,6 +30,7 @@ Open `index.html` in a browser. No server required — the Supabase client calls
 | `id` | uuid | Primary key |
 | `title` | text | Required |
 | `tag` | text | Department / category (optional) |
+| `subcategory` | text | Folder tab name, written by AI. Null until labelled |
 | `interval_days` | integer | Recurrence in days (7, 14, 30, 90, 365) |
 | `due_date` | date | Date of next reckoning |
 | `last_completed_at` | timestamptz | Null if never completed |
@@ -50,6 +51,14 @@ CREATE POLICY household_only ON tasks
 ```
 
 Accounts are created by hand in the Supabase dashboard (Authentication → Users → Add user), with new sign-ups disabled (Authentication → Sign In / Providers → turn off "Allow new users to sign up").
+
+### Subcategories (AI)
+
+The Edge Function `supabase/functions/label-duties` has Claude name the folder tab of every duty whose `subcategory` is null. The app calls it after a duty is added, after its title or department is changed, and on load if any are unlabelled. Only signed-in users can run it.
+
+- It needs the secret `ANTHROPIC_API_KEY` (Supabase dashboard → Edge Functions → Secrets), from the [Claude Console](https://platform.claude.com). Without it, new duties say "Misc." and everything else works.
+- It sends Claude the titles, departments and existing subcategories of duties, nothing else.
+- To have a duty relabelled, set its `subcategory` to null and reload the app.
 
 ### Keep-alive
 
@@ -117,7 +126,7 @@ Flagged tasks show a **⚑ Review** badge in the app. Tap the card to dismiss th
 
 ### Urgency heat system
 
-Duties are folders in an open filing drawer. The tab shows the department ("Misc." if none), and the folder stock shows how overdue or upcoming the duty is:
+Each department is an open filing drawer, and each duty is a folder in it. The drawer with the most pressing duty comes first. The tab shows the duty's subcategory, and the folder stock shows how overdue or upcoming the duty is:
 
 | Class | When | Colour |
 |---|---|---|

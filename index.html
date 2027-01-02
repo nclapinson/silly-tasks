@@ -314,52 +314,37 @@
     }
     .filter-select option { background: var(--card); color: var(--text); }
 
-    /* ── Filing drawer ───────────────────────────────────
-       The list is an open drawer seen from the front: folders stand one
-       behind another, each overlapping the foot of the one before it, and
-       the steel drawer front closes off the bottom. */
-    #drawer { margin: 0 -0.5rem; }
-    #drawer:has(#task-list:empty) { display: none; }
-
+    /* ── Filing drawers ──────────────────────────────────
+       One open drawer per department, seen from the front: folders stand
+       one behind another, each overlapping the foot of the one before it. */
     #task-list {
       display: flex;
       flex-direction: column;
-      padding: 16px 7px 0;
-      border: solid var(--steel);
-      border-width: 9px 7px 0;
-      border-radius: 4px 4px 0 0;
-      background: linear-gradient(#1f1e17, #37352a 60px);
-      box-shadow:
-        inset 0 9px 12px -3px rgba(0,0,0,0.6),
-        inset 1px 0 0 var(--steel-dk),
-        inset -1px 0 0 var(--steel-dk),
-        0 -1px 0 var(--steel-lt);
+      gap: 1.5rem;
+      margin: 0 -0.5rem;
     }
 
-    .drawer-front {
-      position: relative;
-      z-index: 2;            /* over the folders, under a stomped one */
-      margin-top: -14px;
-      height: 104px;
+    .drawer-rail {
       display: flex;
-      flex-direction: column;
-      align-items: center;
       justify-content: center;
-      gap: 11px;
-      border-radius: 3px;
-      background: linear-gradient(var(--steel-lt), var(--steel) 9px, #777a69);
-      box-shadow:
-        inset 0 1px 0 rgba(255,255,255,0.35),
-        inset 0 -3px 0 var(--steel-dk),
-        0 -3px 7px rgba(0,0,0,0.35),
-        0 5px 12px rgba(42,30,12,0.3);
+      padding: 9px 12px 8px;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(var(--steel-lt), var(--steel) 7px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
     }
 
     .drawer-label {
-      padding: 0.3rem 0.9rem 0.2rem;
+      overflow: hidden;
+      min-width: 9rem;
+      max-width: 100%;
+      padding: 0.35rem 1rem 0.2rem;
       font-family: var(--typed);
-      font-size: 0.78rem;
+      font-size: 1.05rem;
+      font-weight: 700;
       line-height: 1.2;
+      text-align: center;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: #2e281c;
       background: #efe6cd;
       border: 3px solid #b9b7a8;
@@ -368,6 +353,36 @@
         inset 0 2px 3px rgba(0,0,0,0.28),
         0 1px 0 rgba(255,255,255,0.3),
         0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .folders {
+      display: flex;
+      flex-direction: column;
+      padding: 16px 7px 0;
+      border: solid var(--steel);
+      border-width: 0 7px;
+      background: linear-gradient(#1f1e17, #37352a 60px);
+      box-shadow:
+        inset 0 9px 12px -3px rgba(0,0,0,0.6),
+        inset 1px 0 0 var(--steel-dk),
+        inset -1px 0 0 var(--steel-dk);
+    }
+
+    .drawer-front {
+      position: relative;
+      z-index: 2;            /* over the folders, under a stomped one */
+      margin-top: -14px;
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      background: linear-gradient(var(--steel-lt), var(--steel) 9px, #777a69);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.35),
+        inset 0 -3px 0 var(--steel-dk),
+        0 -3px 7px rgba(0,0,0,0.35),
+        0 5px 12px rgba(42,30,12,0.3);
     }
 
     .drawer-handle {
@@ -1500,7 +1515,7 @@
         white-space: nowrap;
       }
 
-      #drawer { flex-shrink: 0; margin-bottom: 0.6rem; }
+      #task-list { flex-shrink: 0; margin-bottom: 0.6rem; }
       .folder-tab { width: 32.5%; padding: 5px 7px 0; }
       .tab-label { padding: 2px 1px 0; font-size: 0.66rem; }
 
@@ -1618,13 +1633,7 @@
     </div>
 
     <div id="status-message">Summoning your duties&hellip;</div>
-    <div id="drawer">
-      <div id="task-list"></div>
-      <div class="drawer-front" aria-hidden="true">
-        <span class="drawer-label">Duties, Current &amp; Late</span>
-        <span class="drawer-handle"></span>
-      </div>
-    </div>
+    <div id="task-list"></div>
 
     <footer>
       <p class="footer-text">Produced under protest &middot; Directed by whoever remembered it needed doing.</p>
@@ -1814,6 +1823,7 @@ function showOutage() {
   document.getElementById('status-message').style.display = 'none';
   if (cache) {
     tasks = cache.tasks;
+    sortDrawers();
     buildTagFilters();
     render();
   }
@@ -2152,8 +2162,34 @@ async function loadTasks() {
 
   tasks = data;
   saveCache();
+  sortDrawers();
   buildTagFilters();
   render();
+  labelDuties();
+}
+
+// ── Subcategories ────────────────────────────────────────
+// The label-duties Edge Function has Claude name each duty's folder tab and
+// saves the names. This asks it to label whatever has no name yet. If that
+// fails, tabs say "Misc." and the next load tries again.
+
+let labelling = Promise.resolve();
+
+function labelDuties() {
+  labelling = labelling.then(async () => {
+    if (!db || offline || tasks.every(t => t.subcategory)) return;
+    const { data, error } = await db.functions.invoke('label-duties',
+      { method: 'POST', signal: AbortSignal.timeout(60000) });
+    if (error) { console.warn('Could not label duties:', error); return; }
+    for (const { id, subcategory } of data.labels) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) continue;
+      task.subcategory = subcategory;
+      const tab = document.querySelector(`.card-wrapper[data-id="${CSS.escape(String(id))}"] .tab-label`);
+      if (tab) tab.textContent = subcategory;
+    }
+    saveCache();
+  }).catch(err => console.warn('Could not label duties:', err));
 }
 
 const FILED_REMARKS = [
@@ -2194,7 +2230,7 @@ function canStomp(task) {
 async function stomp(task, onRelease) {
   const list = document.getElementById('task-list');
   const foot = document.getElementById('foot');
-  const rows = () => [...list.children].filter(el => el.dataset.id);
+  const rows = () => [...list.querySelectorAll('.card-wrapper')];
   const find = () => rows().find(el => el.dataset.id === String(task.id));
   const topOf = el => el.getBoundingClientRect().top + scrollY;
 
@@ -2253,7 +2289,7 @@ async function stomp(task, onRelease) {
       const top = topOf(el);
       return { el, bottom: top + el.offsetHeight, shift: (before.get(el.dataset.id) ?? top) - top };
     });
-    const divider = list.querySelector('.section-divider');
+    const divider = row.parentElement.querySelector('.section-divider');
 
     // Follow the duty if its new place is off screen (150px clears the toast)
     const lowest = document.documentElement.scrollHeight - innerHeight;
@@ -2358,6 +2394,7 @@ async function createTask(data) {
   buildTagFilters();
   render();
   closeSheet();
+  labelDuties();
   showToast('Nobody expected another duty. Lodged regardless.');
 }
 
@@ -2379,6 +2416,7 @@ async function updateTask(id, data) {
   buildTagFilters();
   render();
   closeSheet();
+  labelDuties();
   showToast('Record amended. Corrections are on file.');
 }
 
@@ -2565,6 +2603,8 @@ async function handleSheetSubmit(e) {
   const data = { title, tag, interval_days: interval, due_date: due };
 
   if (sheetMode === 'edit' && sheetTask) {
+    // A different duty or department needs a new subcategory
+    if (title !== sheetTask.title || tag !== sheetTask.tag) data.subcategory = null;
     await updateTask(sheetTask.id, data);
   } else {
     await createTask({ ...data, last_completed_at: null });
@@ -2713,6 +2753,31 @@ function addSwipeHandlers(card, wrapper, task) {
 
 // ── Render ────────────────────────────────────────────────
 
+// Departments in drawer order: the one with the most pressing duty first.
+// Set when duties load, so a drawer doesn't move while you're working in it.
+let drawerOrder = [];
+function sortDrawers() {
+  const pressing = tag => Math.min(...tasks
+    .filter(t => (t.tag || '') === tag && !isDone(t))
+    .map(t => daysFromToday(t.due_date)));      // Infinity if all are filed
+  const urgency = new Map(['', ...departments()].map(tag => [tag, pressing(tag)]));
+  drawerOrder = [...urgency.keys()].sort((a, b) =>
+    urgency.get(a) === urgency.get(b) ? a.localeCompare(b) : urgency.get(a) - urgency.get(b));
+}
+
+// Adds an open drawer to the list and returns the space for its folders.
+function addDrawer(list, name) {
+  const drawer = document.createElement('section');
+  drawer.innerHTML = `
+    <div class="drawer-rail"><h2 class="drawer-label"></h2></div>
+    <div class="folders"></div>
+    <div class="drawer-front" aria-hidden="true"><span class="drawer-handle"></span></div>
+  `;
+  drawer.querySelector('.drawer-label').textContent = name;
+  list.appendChild(drawer);
+  return drawer.querySelector('.folders');
+}
+
 // Tab position (0 left, 1 centre, 2 right), dealt out in turn the first time a
 // duty is shown. A folder keeps its tab when the list is re-sorted.
 const tabSlots = new Map();
@@ -2774,7 +2839,7 @@ function render() {
         </div>
       </div>
     `;
-    card.querySelector('.tab-label').textContent = task.tag || 'Misc.';
+    card.querySelector('.tab-label').textContent = task.subcategory || 'Misc.';
 
     wrapper.appendChild(card);
 
@@ -2789,6 +2854,7 @@ function render() {
   if (active.length === 0 && done.length === 0) {
     const el = document.createElement('div');
     el.className = 'empty-state';
+    addDrawer(list, activeTag === 'All' ? 'Vacant' : activeTag).appendChild(el);
 
     if (activeTag !== 'All') {
       el.innerHTML = `
@@ -2797,7 +2863,6 @@ function render() {
         <p class="empty-state-body">This office has found no records matching the specified department. The filing cabinet is empty.</p>
         <button class="empty-state-action" id="empty-clear-filter">View All Departments</button>
       `;
-      list.appendChild(el);
       document.getElementById('empty-clear-filter').addEventListener('click', () => {
         activeTag = 'All';
         buildTagFilters();
@@ -2809,19 +2874,27 @@ function render() {
         <p class="empty-state-heading">No duties have been registered with this office.</p>
         <p class="empty-state-body">The register is not pining. It is not resting. It is empty.</p>
       `;
-      list.appendChild(el);
     }
     return;
   }
 
-  active.forEach((t, i) => list.appendChild(makeCard(t, false, i)));
+  const inDrawer = tag => t => (t.tag || '') === tag;
+  let index = 0;
+  for (const tag of new Set([...drawerOrder, ...departments()])) {
+    const current = active.filter(inDrawer(tag));
+    const filed   = done.filter(inDrawer(tag));
+    if (!current.length && !filed.length) continue;
 
-  if (done.length > 0) {
-    const divider = document.createElement('div');
-    divider.className = 'section-divider';
-    divider.innerHTML = '<span class="divider-text">duties that have ceased to be</span>';
-    list.appendChild(divider);
-    done.forEach((t, i) => list.appendChild(makeCard(t, true, active.length + i)));
+    const folders = addDrawer(list, tag || 'Miscellaneous');
+    current.forEach(t => folders.appendChild(makeCard(t, false, index++)));
+
+    if (filed.length) {
+      const divider = document.createElement('div');
+      divider.className = 'section-divider';
+      divider.innerHTML = '<span class="divider-text">duties that have ceased to be</span>';
+      folders.appendChild(divider);
+      filed.forEach(t => folders.appendChild(makeCard(t, true, index++)));
+    }
   }
 }
 </script>
