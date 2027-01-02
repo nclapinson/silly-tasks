@@ -10,7 +10,7 @@ Built for two people on one shared Supabase table. No accounts, no notifications
 
 - **Frontend**: Single static HTML file (`index.html`) — vanilla JS, no build step
 - **Database**: [Supabase](https://supabase.com) (Postgres) via the JS client
-- **Fonts**: Playfair Display + Lora (Google Fonts)
+- **Fonts**: Playfair Display + Lora, Courier Prime for typed labels (Google Fonts)
 - **Hosting**: Any static host (GitHub Pages, Netlify, etc.)
 
 ---
@@ -112,22 +112,23 @@ Flagged tasks show a **⚑ Review** badge in the app. Tap the card to dismiss th
 ### Task lifecycle
 
 1. **Active** — surfaced in the main list, sorted by urgency (most overdue first)
-2. **Filed** — completed today, or next due date is more than 21 days away; shown below the divider at 50% opacity
+2. **Filed** — completed today, or next due date is more than 21 days away; shown behind the divider in plain manila folders
 3. **Resurfaced** — the day after completion, if the next due date is within 21 days, the card returns to the active list
 
 ### Urgency heat system
 
-Cards are colour-coded by how overdue or upcoming they are:
+Duties are folders in an open filing drawer. The tab shows the department ("Misc." if none), and the folder stock shows how overdue or upcoming the duty is:
 
 | Class | When | Colour |
 |---|---|---|
-| `heat-5` | 7+ days overdue | Crimson |
-| `heat-4` | 3–6 days overdue | Burnt orange |
-| `heat-3` | 1–2 days overdue | Amber |
-| `heat-2` | Due today | Yellow-gold |
-| `heat-1` | 1–3 days away | Forest green |
-| `cool-1` | 4–10 days away | Teal |
-| `cool-2` | 11–21 days away | Slate blue |
+| `heat-5` | 7+ days overdue | Oxblood red |
+| `heat-4` | 3–6 days overdue | Russet orange |
+| `heat-3` | 1–2 days overdue | Goldenrod |
+| `heat-2` | Due today | Canary yellow |
+| `heat-1` | 1–3 days away | Pressboard green |
+| `cool-1` | 4–10 days away | Grey-green pressboard |
+| `cool-2` | 11–21 days away | Faded file blue |
+| `just-done` | Filed | Plain manila |
 
 ### Interactions
 

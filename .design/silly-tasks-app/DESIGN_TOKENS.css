@@ -51,72 +51,66 @@
   /* ─────────────────────────────────────────────────────────
      COLOUR — Urgency heat system
      Cards receive a heat class (heat-5 … cool-2) which sets
-     --card-accent, --card-text, --card-shadow, background,
-     and border-color for that card's context.
+     --folder (front flap), --folder-dk (back leaf and tab),
+     --card-accent and --card-text for that card's context.
 
      Scale (days relative to due date):
-       heat-5 ≤ -7d   Critically overdue — alarming crimson
-       heat-4 ≤ -3d   Very overdue — burnt orange
-       heat-3 ≤ -1d   Overdue — amber-gold
-       heat-2  = 0d   Due today — yellow-gold
-       heat-1 ≤ +3d   Due soon — forest green
-       cool-1 ≤ +10d  Upcoming — teal
-       cool-2  > +10d Distant — slate blue
+       heat-5 ≤ -7d   Critically overdue — oxblood red
+       heat-4 ≤ -3d   Very overdue — russet orange
+       heat-3 ≤ -1d   Overdue — goldenrod
+       heat-2  = 0d   Due today — canary yellow
+       heat-1 ≤ +3d   Due soon — pressboard green
+       cool-1 ≤ +10d  Upcoming — grey-green pressboard
+       cool-2  > +10d Distant — faded file blue
   ───────────────────────────────────────────────────────── */
 
   /* heat-5: Critically overdue */
-  --heat-5-accent:      #b01010;
-  --heat-5-text:        #7a0a0a;
-  --heat-5-shadow:      rgba(176, 16, 16, 0.22);
-  --heat-5-bg:          #fdf2f0;
-  --heat-5-border:      #dbb8b0;
+  --heat-5-folder:      #c0705a;
+  --heat-5-folder-dk:   #a25540;
+  --heat-5-accent:      #5e0c06;
+  --heat-5-text:        #2b0805;
 
   /* heat-4: Very overdue */
-  --heat-4-accent:      #b84800;
-  --heat-4-text:        #7a3000;
-  --heat-4-shadow:      rgba(184, 72, 0, 0.22);
-  --heat-4-bg:          #fdf4ee;
-  --heat-4-border:      #ddc8a8;
+  --heat-4-folder:      #d3935c;
+  --heat-4-folder-dk:   #b97a45;
+  --heat-4-accent:      #652803;
+  --heat-4-text:        #331604;
 
   /* heat-3: Overdue */
-  --heat-3-accent:      #c07800;
-  --heat-3-text:        #7a4a00;
-  --heat-3-shadow:      rgba(192, 120, 0, 0.22);
-  --heat-3-bg:          #fdf8e8;
-  --heat-3-border:      #ddd098;
+  --heat-3-folder:      #dcb25f;
+  --heat-3-folder-dk:   #c29846;
+  --heat-3-accent:      #623a00;
+  --heat-3-text:        #33200a;
 
   /* heat-2: Due today */
-  --heat-2-accent:      #a09000;
-  --heat-2-text:        #6a5e00;
-  --heat-2-shadow:      rgba(160, 144, 0, 0.22);
-  --heat-2-bg:          #fdfae0;
-  --heat-2-border:      #dad898;
+  --heat-2-folder:      #e8d587;
+  --heat-2-folder-dk:   #cfba69;
+  --heat-2-accent:      #685600;
+  --heat-2-text:        #332b0c;
 
   /* heat-1: Due soon */
-  --heat-1-accent:      #4a8020;
-  --heat-1-text:        #2a5010;
-  --heat-1-shadow:      rgba(74, 128, 32, 0.2);
-  --heat-1-bg:          #f4faf0;
-  --heat-1-border:      #bcd8a8;
+  --heat-1-folder:      #a6b48c;
+  --heat-1-folder-dk:   #8b9a71;
+  --heat-1-accent:      #2f5218;
+  --heat-1-text:        #1b2a10;
 
   /* cool-1: Upcoming */
-  --cool-1-accent:      #2a7a7a;
-  --cool-1-text:        #1a4a4a;
-  --cool-1-shadow:      rgba(42, 122, 122, 0.2);
-  --cool-1-bg:          #f0faf8;
-  --cool-1-border:      #a8d8d0;
+  --cool-1-folder:      #9db5ac;
+  --cool-1-folder-dk:   #819b91;
+  --cool-1-accent:      #1d5450;
+  --cool-1-text:        #12302d;
 
   /* cool-2: Distant */
-  --cool-2-accent:      #3a5a9a;
-  --cool-2-text:        #2a3a6a;
-  --cool-2-shadow:      rgba(58, 90, 154, 0.2);
-  --cool-2-bg:          #f0f2fa;
-  --cool-2-border:      #b8c8e8;
+  --cool-2-folder:      #9fb1c4;
+  --cool-2-folder-dk:   #8397ac;
+  --cool-2-accent:      #2b4674;
+  --cool-2-text:        #16243a;
 
-  /* just-done: Completed / filed */
-  --done-accent:        #b8a888;
-  --done-text:          #8a7858;
-  --done-shadow:        rgba(42, 30, 12, 0.06);
+  /* just-done: Completed / filed — plain manila */
+  --done-folder:      #e6d6ae;
+  --done-folder-dk:   #cdba8c;
+  --done-accent:      #6b5a3a;
+  --done-text:        #5e4c2c;
 
   /* ─────────────────────────────────────────────────────────
      COLOUR — Swipe action surfaces

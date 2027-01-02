@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Lora:ital,wght@0,400;0,600;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -77,9 +77,6 @@
 
       #tag-filters .filter-label { color: #f5e8cc; }
 
-      .divider-text { color: rgba(240, 215, 160, 0.55); }
-      .divider-line  { background: rgba(200, 165, 100, 0.3); }
-
       .footer-text { color: rgba(240, 215, 160, 0.45); }
       footer { border-top-color: rgba(200, 165, 100, 0.25); }
     }
@@ -94,6 +91,14 @@
       --faint:     #7a6440;
       --accent:    #7a3018;
       --shadow:    rgba(42, 30, 12, 0.12);
+
+      /* Filing cabinet */
+      --typed:     'Courier Prime', 'Courier New', monospace;
+      --tab-h:     27px;     /* how far a folder's tab stands above it */
+      --steel:     #848775;  /* olive-grey office enamel */
+      --steel-lt:  #a3a693;
+      --steel-dk:  #5b5e4f;
+      --grain:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='250' height='250' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E");
     }
 
     /* ── Loading Screen ──────────────────────────────────── */
@@ -309,11 +314,68 @@
     }
     .filter-select option { background: var(--card); color: var(--text); }
 
-    /* ── Task list ───────────────────────────────────────── */
+    /* ── Filing drawer ───────────────────────────────────
+       The list is an open drawer seen from the front: folders stand one
+       behind another, each overlapping the foot of the one before it, and
+       the steel drawer front closes off the bottom. */
+    #drawer { margin: 0 -0.5rem; }
+    #drawer:has(#task-list:empty) { display: none; }
+
     #task-list {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
+      padding: 16px 7px 0;
+      border: solid var(--steel);
+      border-width: 9px 7px 0;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(#1f1e17, #37352a 60px);
+      box-shadow:
+        inset 0 9px 12px -3px rgba(0,0,0,0.6),
+        inset 1px 0 0 var(--steel-dk),
+        inset -1px 0 0 var(--steel-dk),
+        0 -1px 0 var(--steel-lt);
+    }
+
+    .drawer-front {
+      position: relative;
+      z-index: 2;            /* over the folders, under a stomped one */
+      margin-top: -14px;
+      height: 104px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      border-radius: 3px;
+      background: linear-gradient(var(--steel-lt), var(--steel) 9px, #777a69);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.35),
+        inset 0 -3px 0 var(--steel-dk),
+        0 -3px 7px rgba(0,0,0,0.35),
+        0 5px 12px rgba(42,30,12,0.3);
+    }
+
+    .drawer-label {
+      padding: 0.3rem 0.9rem 0.2rem;
+      font-family: var(--typed);
+      font-size: 0.78rem;
+      line-height: 1.2;
+      color: #2e281c;
+      background: #efe6cd;
+      border: 3px solid #b9b7a8;
+      border-radius: 2px;
+      box-shadow:
+        inset 0 2px 3px rgba(0,0,0,0.28),
+        0 1px 0 rgba(255,255,255,0.3),
+        0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .drawer-handle {
+      width: 104px;
+      height: 20px;
+      border-radius: 4px 4px 11px 11px;
+      background: linear-gradient(#e0dfd3, #a9a89a 45%, #6f6f62);
+      box-shadow: 0 4px 5px rgba(0,0,0,0.38), inset 0 1px 0 #f4f3ea;
     }
 
     /* ── Card wrapper & swipe actions ────────────────────── */
@@ -368,52 +430,114 @@
       line-height: 1.35;
     }
 
-    /* ── Task card ───────────────────────────────────────── */
+    /* ── Task card: a manila-style folder ─────────────────
+       .task-card   the back leaf, with the tab standing on it
+       .task-card::before   the edge of the papers inside
+       .folder-front        the front flap, where the duty is written */
     .task-card {
-      background: var(--card);
-      border: 1.5px solid var(--border-lt);
-      border-left: 5px solid var(--card-accent, var(--border));
-      border-top: 2px solid var(--card-accent, var(--border-lt));
-      border-radius: 3px;
-      padding: 0.9rem 1.15rem 0.85rem;
-      cursor: pointer;
-      user-select: none;
+      --muted: var(--card-text);
+      --faint: var(--card-text);
       position: relative;
       z-index: 2;
-      overflow: hidden;
+      padding-top: calc(var(--tab-h) + 8px);
+      cursor: pointer;
+      user-select: none;
       touch-action: manipulation;
-      box-shadow:
-        3px 4px 0 0 var(--card-shadow, rgba(42,30,12,0.08)),
-        0 6px 18px rgba(42,30,12,0.09);
       transform: rotate(var(--tilt, 0deg));
-      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.25s ease;
+      transition: transform 0.18s ease;
     }
 
-    /* Subtle paper grain overlay */
+    /* Back leaf */
     .task-card::after {
       content: '';
       position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='250' height='250' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-      pointer-events: none;
-      mix-blend-mode: multiply;
-    }
-
-    /* Alternating tilts */
-    .task-card:nth-child(3n+1) { --tilt:  0.35deg; }
-    .task-card:nth-child(3n+2) { --tilt: -0.25deg; }
-    .task-card:nth-child(3n+3) { --tilt:  0.15deg; }
-
-    .task-card:hover {
-      transform: rotate(0deg) translateY(-2px);
+      inset: var(--tab-h) 0 0;
+      z-index: -2;
+      border-radius: 5px 5px 0 0;
+      background: var(--grain), var(--folder-dk);
       box-shadow:
-        4px 6px 0 0 var(--card-shadow, rgba(42,30,12,0.1)),
-        0 10px 24px rgba(42,30,12,0.13);
+        inset 0 1px 0 rgba(255,255,255,0.3),
+        0 -2px 5px rgba(0,0,0,0.3);
     }
 
-    .task-card:active {
-      transform: rotate(0deg) scale(0.99);
+    /* Papers */
+    .task-card::before {
+      content: '';
+      position: absolute;
+      inset: calc(var(--tab-h) + 4px) 9px 0 6px;
+      z-index: -1;
+      background: #f3eddc;
+      box-shadow: 0 -1px 0 rgba(42,30,12,0.3), 3px 1px 0 #ddd4bd;
+    }
+
+    /* Tab: staggered left, centre, right like third-cut folders */
+    .folder-tab {
+      position: absolute;
+      top: 0;
+      left: var(--tab-x, 3%);
+      z-index: -1;
+      width: 31%;
+      height: calc(var(--tab-h) + 1px);
+      padding: 5px 9px 0;
+    }
+
+    .folder-tab::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 7px 7px 0 0;
+      background: var(--grain), var(--folder-dk);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.4),
+        0 -2px 3px rgba(0,0,0,0.25);
+      transform: perspective(60px) rotateX(9deg);
+      transform-origin: 50% 100%;
+    }
+
+    .task-card[data-slot="0"] { --tab-x:  3%;   --tilt:  0.2deg; }
+    .task-card[data-slot="1"] { --tab-x: 34.5%; --tilt: -0.15deg; }
+    .task-card[data-slot="2"] { --tab-x: 66%;   --tilt:  0.1deg; }
+
+    /* Gummed label, colour band along the top */
+    .tab-label {
+      position: relative;
+      display: block;
+      overflow: hidden;
+      padding: 2px 5px 0;
+      font-family: var(--typed);
+      font-size: 0.72rem;
+      line-height: 15px;
+      text-align: center;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #2e281c;
+      background: #f6f0df;
+      border-top: 3px solid var(--card-accent);
+      border-radius: 1px;
+      box-shadow: 0 1px 1px rgba(42,30,12,0.3);
+    }
+
+    .folder-front {
+      position: relative;
+      overflow: hidden;
+      /* The foot of the flap sits behind the next folder's tab */
+      padding: 0.75rem 1rem calc(var(--tab-h) + 1rem);
+      border-radius: 4px 4px 0 0;
+      background: var(--grain), linear-gradient(rgba(255,255,255,0.1), transparent 45%), var(--folder);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.45),
+        inset 1px 0 0 rgba(255,255,255,0.15),
+        inset -1px 0 0 rgba(42,30,12,0.15),
+        0 -1px 2px rgba(42,30,12,0.35);
+    }
+
+    .card-wrapper + .card-wrapper,
+    .card-wrapper + .section-divider,
+    .section-divider + .card-wrapper { margin-top: calc(-1 * var(--tab-h) - 6px); }
+
+    /* Lift the folder a little, as if thumbing through */
+    @media (hover: hover) {
+      .task-card:hover { transform: translateY(-7px); }
     }
 
     /* Card entrance */
@@ -423,7 +547,7 @@
     }
 
     .card-entering {
-      animation: cardIn 0.3s ease both;
+      animation: cardIn 0.3s ease backwards;
     }
 
     .task-title-row {
@@ -478,7 +602,7 @@
       font-style: italic;
       font-size: 0.67rem;
       font-weight: 700;
-      color: var(--card-accent, var(--muted));
+      color: var(--card-text, var(--muted));
       border: 1.5px solid var(--card-accent, var(--faint));
       border-radius: 2px;
       padding: 0.05rem 0.32rem;
@@ -508,73 +632,64 @@
       line-height: 1.4;
     }
 
-    /* ── Heat classes ────────────────────────────────────── */
+    /* ── Folder stock ────────────────────────────────────
+       Urgency, in the colours old office folders actually came in. */
 
-    .heat-5 {
-      --card-accent:  #b01010;
-      --card-text:    #7a0a0a;
-      --card-shadow:  rgba(176,16,16,0.22);
-      background: #fdf2f0;
-      border-color: #dbb8b0;
+    .heat-5 {                /* oxblood red */
+      --folder:       #c0705a;
+      --folder-dk:    #a25540;
+      --card-accent:  #5e0c06;
+      --card-text:    #2b0805;
     }
 
-    .heat-4 {
-      --card-accent:  #b84800;
-      --card-text:    #7a3000;
-      --card-shadow:  rgba(184,72,0,0.22);
-      background: #fdf4ee;
-      border-color: #ddc8a8;
+    .heat-4 {                /* russet orange */
+      --folder:       #d3935c;
+      --folder-dk:    #b97a45;
+      --card-accent:  #652803;
+      --card-text:    #331604;
     }
 
-    .heat-3 {
-      --card-accent:  #c07800;
-      --card-text:    #7a4a00;
-      --card-shadow:  rgba(192,120,0,0.22);
-      background: #fdf8e8;
-      border-color: #ddd098;
+    .heat-3 {                /* goldenrod */
+      --folder:       #dcb25f;
+      --folder-dk:    #c29846;
+      --card-accent:  #623a00;
+      --card-text:    #33200a;
     }
 
-    .heat-2 {
-      --card-accent:  #a09000;
-      --card-text:    #6a5e00;
-      --card-shadow:  rgba(160,144,0,0.22);
-      background: #fdfae0;
-      border-color: #dad898;
+    .heat-2 {                /* canary yellow */
+      --folder:       #e8d587;
+      --folder-dk:    #cfba69;
+      --card-accent:  #685600;
+      --card-text:    #332b0c;
     }
 
-    .heat-1 {
-      --card-accent:  #4a8020;
-      --card-text:    #2a5010;
-      --card-shadow:  rgba(74,128,32,0.2);
-      background: #f4faf0;
-      border-color: #bcd8a8;
+    .heat-1 {                /* pressboard green */
+      --folder:       #a6b48c;
+      --folder-dk:    #8b9a71;
+      --card-accent:  #2f5218;
+      --card-text:    #1b2a10;
     }
 
-    .cool-1 {
-      --card-accent:  #2a7a7a;
-      --card-text:    #1a4a4a;
-      --card-shadow:  rgba(42,122,122,0.2);
-      background: #f0faf8;
-      border-color: #a8d8d0;
+    .cool-1 {                /* grey-green pressboard */
+      --folder:       #9db5ac;
+      --folder-dk:    #819b91;
+      --card-accent:  #1d5450;
+      --card-text:    #12302d;
     }
 
-    .cool-2 {
-      --card-accent:  #3a5a9a;
-      --card-text:    #2a3a6a;
-      --card-shadow:  rgba(58,90,154,0.2);
-      background: #f0f2fa;
-      border-color: #b8c8e8;
+    .cool-2 {                /* faded file blue */
+      --folder:       #9fb1c4;
+      --folder-dk:    #8397ac;
+      --card-accent:  #2b4674;
+      --card-text:    #16243a;
     }
 
-    /* Just completed */
+    /* Just completed: back to plain manila */
     .just-done {
-      --card-accent:  #b8a888;
-      --card-text:    #8a7858;
-      --card-shadow:  rgba(42,30,12,0.06);
-      background: #f8f4ec;
-      border-color: var(--border-lt);
-      opacity: 0.5;
-      transform: rotate(0deg) !important;
+      --folder:       #e6d6ae;
+      --folder-dk:    #cdba8c;
+      --card-accent:  #6b5a3a;
+      --card-text:    #5e4c2c;
     }
 
     .just-done .task-title {
@@ -595,7 +710,7 @@
     /* ── Dirt & stink effects ───────────────────────────── */
     .stinky-stamp {
       position: absolute;
-      top: 0.3rem;
+      top: -0.4rem;
       right: 0.4rem;
       width: clamp(64px, 18%, 90px);
       transform: rotate(-8deg);
@@ -624,22 +739,21 @@
 
     .card-wrapper.stomped { z-index: 3; transform-origin: 50% 100%; }
 
-    /* ── Divider ─────────────────────────────────────────── */
+    /* ── Divider: a pressboard guide card, full-width tab ── */
     .section-divider {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin: 1.2rem 0 0.5rem;
+      position: relative;
+      z-index: 2;
+      padding: 0.6rem 1rem calc(var(--tab-h) + 1rem);
+      text-align: center;
+      border-radius: 9px 9px 0 0;
+      background: var(--grain), #75604a;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 -2px 5px rgba(0,0,0,0.35);
     }
 
-    .divider-line { flex: 1; height: 1px; background: var(--border-lt); }
-
     .divider-text {
-      font-family: 'Lora', serif;
-      font-style: italic;
-      font-size: 0.7rem;
-      color: var(--faint);
-      white-space: nowrap;
+      font-family: var(--typed);
+      font-size: 0.78rem;
+      color: #f6ecd6;
     }
 
     /* ── Status / error ──────────────────────────────────── */
@@ -1386,7 +1500,9 @@
         white-space: nowrap;
       }
 
-      #task-list { margin-bottom: 0.6rem; }
+      #drawer { flex-shrink: 0; margin-bottom: 0.6rem; }
+      .folder-tab { width: 32.5%; padding: 5px 7px 0; }
+      .tab-label { padding: 2px 1px 0; font-size: 0.66rem; }
 
       /* The crowd: poster y 935-1360, always at the foot of the page */
       .page-inner::after {
@@ -1502,7 +1618,13 @@
     </div>
 
     <div id="status-message">Summoning your duties&hellip;</div>
-    <div id="task-list"></div>
+    <div id="drawer">
+      <div id="task-list"></div>
+      <div class="drawer-front" aria-hidden="true">
+        <span class="drawer-label">Duties, Current &amp; Late</span>
+        <span class="drawer-handle"></span>
+      </div>
+    </div>
 
     <footer>
       <p class="footer-text">Produced under protest &middot; Directed by whoever remembered it needed doing.</p>
@@ -2591,6 +2713,14 @@ function addSwipeHandlers(card, wrapper, task) {
 
 // ── Render ────────────────────────────────────────────────
 
+// Tab position (0 left, 1 centre, 2 right), dealt out in turn the first time a
+// duty is shown. A folder keeps its tab when the list is re-sorted.
+const tabSlots = new Map();
+function tabSlot(id) {
+  if (!tabSlots.has(id)) tabSlots.set(id, tabSlots.size % 3);
+  return tabSlots.get(id);
+}
+
 function render() {
   const list = document.getElementById('task-list');
   list.innerHTML = '';
@@ -2623,23 +2753,28 @@ function render() {
     const card = document.createElement('div');
     card.className = 'task-card card-entering ' + (taskIsDone ? 'just-done' : heatClass(days));
     card.style.animationDelay = `${index * 35}ms`;
+    card.dataset.slot = tabSlot(task.id);
 
     const cadence = cadenceLabel(task.interval_days);
 
     card.innerHTML = `
-      ${days < 0 && !taskIsDone ? '<img class="stinky-stamp" src="stinky.png" alt="">' : ''}
-      <div class="task-title-row">
-        <span class="check-icon">${taskIsDone ? '✓' : ''}</span>
-        <span class="task-title">${task.title}</span>
-      </div>
-      <div class="task-meta">
-        <span class="task-due">${formatDate(task.due_date)}</span>
-        <span class="meta-dot">·</span>
-        <span class="urgency-badge">${taskIsDone ? 'Filed ✓' : urgencyLabel(days)}</span>
-        ${cadence ? `<span class="meta-dot">·</span><span class="cadence-label">${cadence}</span>` : ''}
-        ${task.flagged ? `<span class="meta-dot">·</span><span class="flag-badge">⚑ Review</span>` : ''}
+      <div class="folder-tab"><span class="tab-label"></span></div>
+      <div class="folder-front">
+        ${days < 0 && !taskIsDone ? '<img class="stinky-stamp" src="stinky.png" alt="">' : ''}
+        <div class="task-title-row">
+          <span class="check-icon">${taskIsDone ? '✓' : ''}</span>
+          <span class="task-title">${task.title}</span>
+        </div>
+        <div class="task-meta">
+          <span class="task-due">${formatDate(task.due_date)}</span>
+          <span class="meta-dot">·</span>
+          <span class="urgency-badge">${taskIsDone ? 'Filed ✓' : urgencyLabel(days)}</span>
+          ${cadence ? `<span class="meta-dot">·</span><span class="cadence-label">${cadence}</span>` : ''}
+          ${task.flagged ? `<span class="meta-dot">·</span><span class="flag-badge">⚑ Review</span>` : ''}
+        </div>
       </div>
     `;
+    card.querySelector('.tab-label').textContent = task.tag || 'Misc.';
 
     wrapper.appendChild(card);
 
@@ -2684,11 +2819,7 @@ function render() {
   if (done.length > 0) {
     const divider = document.createElement('div');
     divider.className = 'section-divider';
-    divider.innerHTML = `
-      <div class="divider-line"></div>
-      <span class="divider-text">duties that have ceased to be</span>
-      <div class="divider-line"></div>
-    `;
+    divider.innerHTML = '<span class="divider-text">duties that have ceased to be</span>';
     list.appendChild(divider);
     done.forEach((t, i) => list.appendChild(makeCard(t, true, active.length + i)));
   }
